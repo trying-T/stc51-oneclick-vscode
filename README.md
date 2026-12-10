@@ -16,10 +16,21 @@
 
 <p align="center">
   <a href="https://github.com/trying-T/stc51-oneclick-vscode/releases/latest/download/stc51-oneclick-darwin-arm64.vsix"><strong>下载 VSIX</strong></a> ·
+  <a href="#classroom">适用场景</a> ·
   <a href="#first-flash">首次烧录</a> ·
   <a href="#ai-quickstart">复制 AI 快速启动提示词</a> ·
   <a href="examples/hello51">示例源码</a>
 </p>
+
+<a id="classroom"></a>
+
+## 带着 Mac 上第一堂单片机实验课
+
+**STC51 OneClick 是为用 Apple 芯片 Mac 学习 51 单片机的大学生做的。** 第一次实验，讲义上写着“用 Keil 编译，再用 PZ-ISP 下载到开发板”。如果你在 Mac 上下载、安装这两套工具不方便，可以在熟悉的 VS Code 里完成这次实验。
+
+![三格漫画：学生拿着写有 Keil 和 PZ-ISP 的实验讲义，在 Mac 的 VS Code 里点击「51」烧录按钮，随后看到了开发板通过串口发回的两行 HELLO 51。](docs/images/first-51-lab.webp)
+
+用 USB 数据线接上支持的开发板，打开随附的 `hello51.asm`，点右上角的 **51**。当插件连续收到两行 `HELLO 51`，你就知道程序已经在板上跑起来了。等课程开始写 C，装好 SDCC，打开自己的 `.c` 或 `.c51` 文件，同一个按钮就能编译、烧录。
 
 <a id="first-flash"></a>
 
