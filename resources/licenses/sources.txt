@@ -1,0 +1,19 @@
+Third-party software in STC51 OneClick
+
+AS31 2.3.1 (tools/as31/ and resources/as31)
+  Upstream archive: https://deb.debian.org/debian/pool/main/a/as31/as31_2.3.1.orig.tar.gz
+  Notices: as31.txt and as31-debian.txt. The generated Bison parser and header
+  also retain their original GPL notice and parser-output exception.
+  Local changes include a private temporary stream, 64-bit location masks,
+  size_t getline capacities, and checking include-file opens. Rebuild with
+  sh tools/build-as31.sh.
+
+The following Python modules ship with their readable source in
+resources/python-libs.zip. The archive can be inspected with unzip.
+
+  stcgal 1.10   https://github.com/grigorig/stcgal           stcgal.txt
+  pySerial 3.5  https://github.com/pyserial/pyserial         pyserial.txt
+  IntelHex 2.3.0 https://github.com/python-intelhex/intelhex intelhex.txt
+  tqdm 4.70.1   https://github.com/tqdm/tqdm                 tqdm.txt
+
+SDCC is an external build dependency for C programs and is installed separately.

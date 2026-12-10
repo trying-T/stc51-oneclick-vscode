@@ -1,0 +1,23 @@
+/* SDCC, STC89C516RD+, 12T with a 12 MHz crystal. UART on P3.1: 2400 8N1. */
+#include <8051.h>
+
+static void send_char(char c)
+{
+    SBUF = c;
+    while (!TI) {}
+    TI = 0;
+}
+
+void main(void)
+{
+    TMOD = 0x20;
+    TH1 = TL1 = 0xf3;
+    SCON = 0x40;
+    TR1 = 1;
+
+    for (;;) {
+        const char *message = "HELLO 51\r\n";
+        while (*message) send_char(*message++);
+        for (volatile unsigned int delay = 0; delay < 50000; ++delay) {}
+    }
+}

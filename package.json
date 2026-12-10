@@ -1,0 +1,53 @@
+{
+  "name": "stc51-oneclick",
+  "displayName": "STC51 OneClick · 一键烧录",
+  "description": "在本机编译 8051 汇编或 C，并通过 CH340 烧录 STC89C516RD+/LE516RD+。",
+  "publisher": "local-lab",
+  "version": "1.1.0",
+  "license": "MIT",
+  "icon": "resources/logo.png",
+  "repository": { "type": "git", "url": "https://github.com/trying-T/stc51-oneclick-vscode.git" },
+  "homepage": "https://github.com/trying-T/stc51-oneclick-vscode#readme",
+  "bugs": { "url": "https://github.com/trying-T/stc51-oneclick-vscode/issues" },
+  "keywords": ["8051", "STC89", "CH340", "SDCC", "C51"],
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "extensionKind": ["ui"],
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "contributes": {
+    "languages": [{ "id": "c", "extensions": [".c51"] }],
+    "commands": [{
+      "command": "stc51.buildAndFlash",
+      "title": "STC51：编译并烧录",
+      "icon": { "light": "resources/stc51-light.svg", "dark": "resources/stc51-dark.svg" },
+      "enablement": "isWorkspaceTrusted && !stc51.busy"
+    }],
+    "menus": {
+      "editor/title": [{
+        "command": "stc51.buildAndFlash",
+        "when": "resourceScheme == file",
+        "group": "navigation@-100"
+      }],
+      "commandPalette": [{
+        "command": "stc51.buildAndFlash",
+        "when": "resourceScheme == file"
+      }]
+    },
+    "configuration": {
+      "title": "STC51",
+      "properties": {
+        "stc51.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "为本地 .c、.c51 和 .asm 文件额外显示状态栏快捷按钮。"
+        }
+      }
+    }
+  }
+}
