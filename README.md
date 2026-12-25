@@ -72,11 +72,19 @@
 | 主机 | macOS，Apple Silicon（arm64），本地 VS Code |
 | 芯片 | STC89C516RD+ / LE516RD+，ISP ID `F110` |
 | 下载口 | CH340，USB VID:PID `1A86:7523`，STC89 ISP，2400 波特 |
-| C | 单个入口文件 `.c` / `.c51`，**SDCC MCS-51 语法**，支持本地头文件 |
+| C | 单文件或 Keil 工程中的多个 `.c` / `.c51` 文件，**SDCC MCS-51 语法**，支持本地头文件 |
 | 汇编 | `.asm`，AS31 语法 |
 | 工具栏 | 可直接对当前源文件执行命令。查看 README 时点击图标会打开文件选择框 |
 
 C 编译会查找 PATH、PlatformIO 的 `toolchain-sdcc` 和 Homebrew 安装位置。使用 Keil C51 专有寄存器声明或专有头文件的工程，需要先适配 SDCC。应用程序的串口速率由固件决定。要在源文件左下角也显示按钮，可在工作区设置中启用 `stc51.enabled`。
+
+## 编译多文件工程（v1.2.0）
+
+打开工程目录，保存所有修改，在 `User/main.c` 中点击 **51**。输出会显示工程名、目标名和参与编译的文件。该按钮会继续尝试烧录，仅检查编译请使用下方命令。
+
+- 插件向上查找最近一层的 `.uvproj` 或 `.uvprojx`，按当前文件匹配目标。没有匹配项时沿用单文件模式，多个目标同时匹配时停止并提示。
+- 插件读取目标级 C51 的 IncludePath 和简单宏（如 `FOSC_MHZ=12`），补充工程根目录及源文件目录，跳过明确排除的文件和组。各源文件独立编译后统一链接，无需在 main.c 中包含其他 .c 文件。
+- 编译器仍为 SDCC。请检查寄存器声明、时钟宏和存储模型。插件不运行 Keil 构建脚本，不转换专用语法，不导入文件级编译选项，也不混合链接 Keil 汇编或二进制库。
 
 ## 无板编译与源码打包
 
@@ -87,6 +95,9 @@ build_dir="$(mktemp -d)"
 /usr/bin/python3 -I -B backend/stc51.py build examples/hello51/hello51.asm "$build_dir/asm.hex"
 /usr/bin/python3 -I -B backend/stc51.py build examples/hello51/hello51.c51 "$build_dir/c.hex"
 ls -lh "$build_dir"/*.hex
+# 多文件工程可将上方源文件换成自己的 User/main.c
+# 运行编译回归测试
+/usr/bin/python3 -B -m unittest discover -s tests
 ```
 
 要在 Apple 芯片 Mac 上重建扩展，准备 Apple 命令行工具、Node.js 22+ 和 npm，然后运行：

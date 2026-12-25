@@ -5,7 +5,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import tempfile
+import xml.etree.ElementTree as ET
 import signal
 import subprocess
 import sys
@@ -38,6 +41,90 @@ def checked_image(path):
     return rom
 
 
+def project_plan(source):
+    """Use only the nearest matching uVision target. Never run project commands."""
+    for root in source.parents:
+        if root in (Path.home(), Path(root.anchor)):
+            break
+        projects = sorted(p for p in root.iterdir()
+                          if p.suffix.lower() in (".uvproj", ".uvprojx") and p.is_file())
+        if not projects:
+            continue
+        matches = []
+        for project in projects:
+            try:
+                tree = ET.parse(project)
+            except ET.ParseError as exc:
+                raise ValueError(f"无法解析 {project}：{exc}") from exc
+            for target in tree.findall("./Targets/Target"):
+                paths = []
+                for group in target.findall("./Groups/Group"):
+                    if group.findtext("GroupOption/CommonProperty/IncludeInBuild") == "0":
+                        continue
+                    for item in group.findall("./Files/File"):
+                        if item.findtext("FileOption/CommonProperty/IncludeInBuild") == "0":
+                            continue
+                        name = item.findtext("FilePath", "").strip().replace("\\", "/")
+                        if name and Path(name).suffix.lower() in (".c", ".c51", ".a51", ".asm", ".lib", ".obj"):
+                            paths.append((root / name).resolve())
+                if source in paths:
+                    matches.append((project, target, list(dict.fromkeys(paths))))
+        if len(matches) > 1:
+            raise ValueError("当前文件属于多个 Keil 目标，无法唯一确定烧录内容。请保留一个匹配目标。")
+        if not matches:
+            break
+        project, target, sources = matches[0]
+        print(f"工程 {project.name} / {target.findtext('TargetName')}，共 {len(sources)} 个源文件")
+        for path in sources:
+            if path.suffix.lower() not in (".c", ".c51"):
+                raise ValueError(f"不支持混合链接 Keil 汇编或库文件：{path}")
+            if not path.is_file():
+                raise ValueError(f"工程源文件不存在：{path}")
+        controls = target.find("./TargetOption/Target51/C51/VariousControls")
+        includes = []
+        defines = []
+        if controls is not None:
+            for entry in controls.findtext("IncludePath", "").split(";"):
+                entry = entry.strip().strip('"').replace("\\", "/")
+                if entry:
+                    directory = (root / entry).resolve()
+                    if directory.is_dir():
+                        includes.append(directory)
+            for macro in re.split(r"[,;\s]+", controls.findtext("Define", "")):
+                if macro:
+                    if not re.fullmatch(r"[A-Za-z_]\w*(?:=[\w.+-]+)?", macro):
+                        raise ValueError(f"请将复杂的 Keil 宏移至头文件：{macro}")
+                    defines.append("-D" + macro)
+        includes.extend([root, *(p.parent for p in sources)])
+        return sources, list(dict.fromkeys(includes)), defines
+    return [source], [source.parent], []
+
+
+def build_c(compiler, source, output):
+    sources, includes, defines = project_plan(source)
+    flags = [compiler, "-mmcs51", "--model-small", "--out-fmt-ihx",
+             "--code-size", str(CODE_LIMIT)]
+    options = defines + [arg for directory in includes for arg in ("-I", str(directory))]
+    # Keep generated assembly, objects and linker files out of the user's project.
+    with tempfile.TemporaryDirectory(dir=output.parent) as temp:
+        work = Path(temp)
+        objects = []
+        for index, path in enumerate(sources):
+            print(f"[{index + 1}/{len(sources)}] {path}")
+            unit = path
+            if path.suffix != ".c":
+                unit = work / f"input{index}.c"
+                unit.symlink_to(path)
+            obj = work / f"unit{index}.rel"
+            subprocess.run([*flags, "-c", "-I", str(path.parent), *options,
+                            "-o", obj.name, unit], cwd=work, check=True)
+            objects.append(obj.name)
+        subprocess.run([*flags, "-o", "firmware.ihx", *objects], cwd=work, check=True)
+        image = work / "firmware.ihx"
+        checked_image(image)
+        image.replace(output)
+
+
 def compile_source(source, output):
     source = source.resolve(strict=True)
     if source.suffix.lower() == ".asm":
@@ -49,18 +136,9 @@ def compile_source(source, output):
         compiler = next((p for p in candidates if p and os.access(p, os.X_OK)), None)
         if not compiler:
             raise ValueError("未找到 SDCC。请安装 SDCC，或安装 PlatformIO 的 toolchain-sdcc。")
-        # SDCC determines its input language from the suffix. Keep the original file untouched.
-        c_input = source
-        if source.suffix != ".c":
-            c_input = output.parent / "stc51-input.c"
-            c_input.symlink_to(source)
-        subprocess.run([compiler, "-mmcs51", "--model-small", "--out-fmt-ihx",
-                        "--code-size", str(CODE_LIMIT), "-I", str(source.parent),
-                        "-o", str(output.with_suffix(".ihx")), c_input],
-                       cwd=output.parent, check=True)
-        output.with_suffix(".ihx").rename(output)
+        build_c(compiler, source, output)
     else:
-        raise ValueError("请选择 AS31 汇编 .asm 或 SDCC 单文件 .c、.c51。")
+        raise ValueError("请选择 AS31 汇编 .asm 或 SDCC .c、.c51。")
     rom = checked_image(output)
     print(f"编译成功，程序含 {len(rom.addresses())} 字节。")
 
@@ -185,6 +263,9 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except subprocess.CalledProcessError as exc:
+        print(f"编译或链接失败（退出码 {exc.returncode}），请查看上方工具输出。", file=sys.stderr)
+        sys.exit(1)
     except Exception as exc:
         print(f"错误：{exc}", file=sys.stderr)
         sys.exit(1)

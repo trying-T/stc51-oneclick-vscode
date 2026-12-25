@@ -3,7 +3,7 @@
   "displayName": "STC51 OneClick · 一键烧录",
   "description": "在本机编译 8051 汇编或 C，并通过 CH340 烧录 STC89C516RD+/LE516RD+。",
   "publisher": "local-lab",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "MIT",
   "icon": "resources/logo.png",
   "repository": { "type": "git", "url": "https://github.com/trying-T/stc51-oneclick-vscode.git" },

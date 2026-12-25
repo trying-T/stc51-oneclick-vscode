@@ -23,7 +23,7 @@ function activate(context) {
             vscode.workspace.getConfiguration('stc51', uri).get('enabled') === true;
         void vscode.commands.executeCommand('setContext', 'stc51.busy', busy);
         button.text = busy ? '$(sync~spin) STC51 烧录中' : '$(circuit-board) 编译并烧录';
-        button.tooltip = busy ? '在“STC51 烧录”输出中查看进度' : '编译当前 51 源文件并覆盖目标板的程序';
+        button.tooltip = busy ? '在“STC51 烧录”输出中查看进度' : '编译当前 51 源文件或所属工程并覆盖目标板的程序';
         button.command = busy ? undefined : command;
         if (visible || busy) button.show();
         else button.hide();
@@ -47,8 +47,8 @@ function activate(context) {
             proc.on('error', reject);
             proc.on('close', (code, signal) => {
                 if (code === 0 || (args[0] === 'flash' && code === 2)) resolve({code, stdout});
-                else reject(new Error(stderr.trim().split('\n').pop() ||
-                    `工具退出（${signal || code}）。请查看 STC51 烧录输出。`));
+                else reject(Object.assign(new Error(stderr.trim().split('\n').pop() ||
+                    `工具退出（${signal || code}）。请查看 STC51 烧录输出。`), {logged: !silent && !!stderr.trim()}));
             });
         });
     }
@@ -111,7 +111,7 @@ function activate(context) {
             else void vscode.window.showInformationMessage('STC51 编译、烧录及写入校验完成。');
             return true;
         } catch (error) {
-            output.appendLine(String(error.message));
+            if (!error.logged) output.appendLine(String(error.message));
             void vscode.window.showErrorMessage(error.message);
             return false;
         } finally {
